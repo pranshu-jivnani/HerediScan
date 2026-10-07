@@ -1,0 +1,17 @@
+# Large data and run output never go into git
+data/
+results/
+work/
+.nextflow/
+.nextflow.log*
+*.bam
+*.bai
+*.cram
+*.fastq.gz
+*.fq.gz
+*.vcf.gz
+*.tbi
+*.tar.gz
+__pycache__/
+*.pyc
+.pytest_cache/

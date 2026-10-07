@@ -1,0 +1,22 @@
+# HerediScan development environment (Linux / WSL2).
+# Pipeline steps themselves run in Docker containers; this env is for
+# Nextflow, data preparation and the Python tool.
+name: herediscan
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - nextflow
+  - samtools
+  - bcftools
+  - htslib
+  - bedtools
+  - wget
+  - unzip
+  - pigz
+  - pandas
+  - typer
+  - jinja2
+  - plotly
+  - pytest
