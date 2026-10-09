@@ -8,6 +8,8 @@ include { SAMTOOLS_FLAGSTAT            } from './modules/samtools_flagstat'
 include { GATK_MARKDUPLICATES          } from './modules/gatk_markduplicates'
 include { GATK_HAPLOTYPECALLER         } from './modules/gatk_haplotypecaller'   // NEW
 include { DEEPVARIANT                  } from './modules/deepvariant'            // NEW
+include { BCFTOOLS_HARDFILTER          } from './modules/bcftools_hardfilter'    // NEW
+include { BCFTOOLS_NORM                } from './modules/bcftools_norm'          // NEW
 include { MOSDEPTH as MOSDEPTH_GENES   } from './modules/mosdepth'   // NEW: same module, used for genes
 include { MOSDEPTH as MOSDEPTH_EXONS   } from './modules/mosdepth'   // NEW: ...and again for exons
 include { MULTIQC                      } from './modules/multiqc'
@@ -42,14 +44,21 @@ workflow {
     GATK_HAPLOTYPECALLER(GATK_MARKDUPLICATES.out.bam, ref_dir, panel_bed)  // NEW
     DEEPVARIANT(GATK_MARKDUPLICATES.out.bam, ref_dir, panel_bed)           // NEW
 
+    // 8. clean the calls: hard filters for GATK, then PASS-only + normalise for both callers
+    BCFTOOLS_HARDFILTER(GATK_HAPLOTYPECALLER.out.vcf)                      // NEW
+    calls_ch = BCFTOOLS_HARDFILTER.out.vcf
+        .map { sample, vcf, tbi -> tuple(sample, 'hc', vcf, tbi) }         // NEW: label GATK calls 'hc'
+        .mix( DEEPVARIANT.out.vcf
+            .map { sample, vcf, tbi -> tuple(sample, 'dv', vcf, tbi) } )   // NEW: label DeepVariant calls 'dv'
+    BCFTOOLS_NORM(calls_ch, ref_dir)                                        // NEW: runs once per caller
 
-    // 8. collect all results and build one combined report
+    // 9. collect all results and build one combined report
     qc_files = FASTQC.out.zip
         .mix(FASTP.out.json,
              SAMTOOLS_FLAGSTAT.out.flagstat,
              GATK_MARKDUPLICATES.out.metrics,
-             MOSDEPTH_GENES.out.qc,                                         // NEW
-             MOSDEPTH_EXONS.out.qc)                                         // NEW
+             MOSDEPTH_GENES.out.qc,
+             MOSDEPTH_EXONS.out.qc)
         .collect()
     MULTIQC(qc_files)
 }
