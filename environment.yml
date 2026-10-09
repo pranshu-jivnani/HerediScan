@@ -19,4 +19,6 @@ dependencies:
   - typer
   - jinja2
   - plotly
+  - matplotlib-base
   - pytest
+
