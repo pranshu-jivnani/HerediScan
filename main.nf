@@ -7,6 +7,7 @@ include { BWA_MEM                      } from './modules/bwa_mem'
 include { SAMTOOLS_FLAGSTAT            } from './modules/samtools_flagstat'
 include { GATK_MARKDUPLICATES          } from './modules/gatk_markduplicates'
 include { GATK_HAPLOTYPECALLER         } from './modules/gatk_haplotypecaller'   // NEW
+include { DEEPVARIANT                  } from './modules/deepvariant'            // NEW
 include { MOSDEPTH as MOSDEPTH_GENES   } from './modules/mosdepth'   // NEW: same module, used for genes
 include { MOSDEPTH as MOSDEPTH_EXONS   } from './modules/mosdepth'   // NEW: ...and again for exons
 include { MULTIQC                      } from './modules/multiqc'
@@ -37,8 +38,9 @@ workflow {
     MOSDEPTH_GENES(GATK_MARKDUPLICATES.out.bam, panel_bed, 'genes')        // NEW
     MOSDEPTH_EXONS(GATK_MARKDUPLICATES.out.bam, exon_bed,  'exons')        // NEW
 
-    // 7. find variants (SNVs and small indels) across the six gene spans
+     // 7. find variants (SNVs and small indels) across the six gene spans, with two callers
     GATK_HAPLOTYPECALLER(GATK_MARKDUPLICATES.out.bam, ref_dir, panel_bed)  // NEW
+    DEEPVARIANT(GATK_MARKDUPLICATES.out.bam, ref_dir, panel_bed)           // NEW
 
 
     // 8. collect all results and build one combined report
