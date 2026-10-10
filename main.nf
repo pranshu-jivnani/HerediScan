@@ -10,6 +10,7 @@ include { GATK_HAPLOTYPECALLER         } from './modules/gatk_haplotypecaller'  
 include { DEEPVARIANT                  } from './modules/deepvariant'            // NEW
 include { BCFTOOLS_HARDFILTER          } from './modules/bcftools_hardfilter'    // NEW
 include { BCFTOOLS_NORM                } from './modules/bcftools_norm'          // NEW
+include { HAPPY                        } from './modules/happy'                  // NEW
 include { MOSDEPTH as MOSDEPTH_GENES   } from './modules/mosdepth'   // NEW: same module, used for genes
 include { MOSDEPTH as MOSDEPTH_EXONS   } from './modules/mosdepth'   // NEW: ...and again for exons
 include { MULTIQC                      } from './modules/multiqc'
@@ -20,6 +21,10 @@ workflow {
     ref_dir   = file(params.ref_dir,   checkIfExists: true)
     panel_bed = file(params.panel_bed, checkIfExists: true)
     exon_bed  = file(params.exon_bed,  checkIfExists: true)                // NEW
+
+    truth_vcf = file(params.truth_vcf, checkIfExists: true)                // NEW
+    truth_tbi = file(params.truth_vcf + '.tbi', checkIfExists: true)       // NEW: the truth set's index
+    truth_bed = file(params.truth_bed, checkIfExists: true)                // NEW
 
     // 1. quality check of the raw reads
     FASTQC(reads_ch)
@@ -52,7 +57,10 @@ workflow {
             .map { sample, vcf, tbi -> tuple(sample, 'dv', vcf, tbi) } )   // NEW: label DeepVariant calls 'dv'
     BCFTOOLS_NORM(calls_ch, ref_dir)                                        // NEW: runs once per caller
 
-    // 9. collect all results and build one combined report
+    // 9. accuracy of each caller against the GIAB truth set (runs once per caller)
+    HAPPY(BCFTOOLS_NORM.out.vcf, truth_vcf, truth_tbi, truth_bed, ref_dir)  // NEW
+
+    // 10. collect all results and build one combined report
     qc_files = FASTQC.out.zip
         .mix(FASTP.out.json,
              SAMTOOLS_FLAGSTAT.out.flagstat,
