@@ -11,6 +11,7 @@ include { DEEPVARIANT                  } from './modules/deepvariant'           
 include { BCFTOOLS_HARDFILTER          } from './modules/bcftools_hardfilter'    // NEW
 include { BCFTOOLS_NORM                } from './modules/bcftools_norm'          // NEW
 include { HAPPY                        } from './modules/happy'                  // NEW
+include { VEP                          } from './modules/vep'                    // NEW
 include { MOSDEPTH as MOSDEPTH_GENES   } from './modules/mosdepth'   // NEW: same module, used for genes
 include { MOSDEPTH as MOSDEPTH_EXONS   } from './modules/mosdepth'   // NEW: ...and again for exons
 include { MULTIQC                      } from './modules/multiqc'
@@ -25,6 +26,9 @@ workflow {
     truth_vcf = file(params.truth_vcf, checkIfExists: true)                // NEW
     truth_tbi = file(params.truth_vcf + '.tbi', checkIfExists: true)       // NEW: the truth set's index
     truth_bed = file(params.truth_bed, checkIfExists: true)                // NEW
+    vep_cache = file(params.vep_cache, checkIfExists: true)                // NEW
+    revel     = file(params.revel,     checkIfExists: true)                // NEW
+    revel_tbi = file(params.revel + '.tbi', checkIfExists: true)           // NEW: REVEL's index
 
     // 1. quality check of the raw reads
     FASTQC(reads_ch)
@@ -60,7 +64,10 @@ workflow {
     // 9. accuracy of each caller against the GIAB truth set (runs once per caller)
     HAPPY(BCFTOOLS_NORM.out.vcf, truth_vcf, truth_tbi, truth_bed, ref_dir)  // NEW
 
-    // 10. collect all results and build one combined report
+    // 10. annotate each caller's clean calls (gene, effect, HGVS, gnomAD, REVEL)
+    VEP(BCFTOOLS_NORM.out.vcf, ref_dir, vep_cache, revel, revel_tbi)        // NEW
+
+    // 11. collect all results and build one combined report
     qc_files = FASTQC.out.zip
         .mix(FASTP.out.json,
              SAMTOOLS_FLAGSTAT.out.flagstat,
