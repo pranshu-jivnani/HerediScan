@@ -31,7 +31,7 @@ process VEP {
         --assembly GRCh38 --fasta \$REF \\
         --symbol --hgvs --canonical --mane_select --numbers \\
         --af_gnomade --af_gnomadg --max_af \\
-        --dir_plugins /plugins --plugin REVEL,file=${revel} \\
+        --dir_plugins /plugins --plugin REVEL,file=${revel},no_match=1 \\
         --fields "Allele,Consequence,IMPACT,SYMBOL,Gene,Feature,BIOTYPE,EXON,INTRON,HGVSc,HGVSp,Amino_acids,Existing_variation,CANONICAL,MANE_SELECT,gnomADe_AF,gnomADg_AF,MAX_AF,MAX_AF_POPS,REVEL" \\
         --fork ${task.cpus}
     """
