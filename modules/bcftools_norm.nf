@@ -17,7 +17,7 @@ process BCFTOOLS_NORM {
     script:
     """
     REF=\$(ls ${ref_dir}/*.fna)
-    bcftools view --apply-filters PASS ${vcf} \\
+    bcftools view --apply-filters PASS,. ${vcf} \\
         | bcftools norm --multiallelics -any --fasta-ref \$REF \\
             --output-type z --output ${sample}.${caller}.norm.vcf.gz
     bcftools index --tbi ${sample}.${caller}.norm.vcf.gz
