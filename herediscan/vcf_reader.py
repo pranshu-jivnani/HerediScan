@@ -32,7 +32,8 @@ def read_vep_vcf(path):
                 continue
             if line.startswith("#"):
                 continue
-            chrom, pos, _id, ref, alt, _qual, _filter, info, fmt, sample = line.rstrip("\n").split("\t")[:10]
+            cols = line.rstrip("\n").split("\t")
+            chrom, pos, ref, alt, info = cols[0], cols[1], cols[3], cols[4], cols[7]
             if alt == "*":
                 continue                       # placeholder for an overlapping deletion, not a variant
             csq = [x for x in info.split(";") if x.startswith("CSQ=")]
@@ -43,7 +44,7 @@ def read_vep_vcf(path):
             if not mane:
                 continue                       # not on a MANE Select transcript of our six genes
             a = mane[0]
-            genotype = dict(zip(fmt.split(":"), sample.split(":")))["GT"]
+            genotype = dict(zip(cols[8].split(":"), cols[9].split(":")))["GT"] if len(cols) >= 10 else None
             rows.append({
                 "chrom": chrom,
                 "pos": int(pos),

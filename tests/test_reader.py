@@ -1,0 +1,57 @@
+"""Tests for the VEP reader, including proof that ClinVar labels cannot reach the classifier."""
+import gzip
+
+from herediscan.vcf_reader import read_vep_vcf
+from herediscan.classifier import classify_table
+
+CSQ_FIELDS = ["Allele", "Consequence", "IMPACT", "SYMBOL", "Gene", "Feature", "BIOTYPE", "EXON",
+              "INTRON", "HGVSc", "HGVSp", "Amino_acids", "Existing_variation", "CANONICAL",
+              "MANE_SELECT", "gnomADe_AF", "gnomADg_AF", "MAX_AF", "MAX_AF_POPS", "REVEL", "CLIN_SIG"]
+REGIONS = {"chr17": [(43124000, 43124100)]}      # a made-up reporting region around the test variant
+
+
+def write_test_vcf(path, clin_sig, with_sample):
+    """Write a tiny VEP-style VCF with one BRCA1 frameshift variant and any CLIN_SIG value we choose."""
+    values = ["A", "frameshift_variant", "HIGH", "BRCA1", "ENSG00000012048", "ENST00000357654",
+              "protein_coding", "10/23", "", "c.68_69del", "p.Glu23fs", "", "", "YES",
+              "NM_007294.4", "", "", "", "", "", clin_sig]
+    lines = ["##fileformat=VCFv4.2",
+             '##INFO=<ID=CSQ,Number=.,Type=String,Description="VEP. Format: ' + "|".join(CSQ_FIELDS) + '">']
+    record = "chr17\t43124050\t.\tACT\tA\t.\t.\tCSQ=" + "|".join(values)
+    if with_sample:
+        lines.append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE")
+        lines.append(record + "\tGT\t0/1")
+    else:
+        lines.append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO")
+        lines.append(record)
+    with gzip.open(path, "wt") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def test_reader_works_without_sample_column(tmp_path):
+    path = tmp_path / "no_sample.vcf.gz"
+    write_test_vcf(path, clin_sig="pathogenic", with_sample=False)
+    table = read_vep_vcf(path)
+    assert len(table) == 1
+    assert table.loc[0, "gene"] == "BRCA1"
+    assert table.loc[0, "genotype"] is None
+
+
+def test_reader_reads_genotype_when_present(tmp_path):
+    path = tmp_path / "with_sample.vcf.gz"
+    write_test_vcf(path, clin_sig="pathogenic", with_sample=True)
+    assert read_vep_vcf(path).loc[0, "genotype"] == "0/1"
+
+
+def test_clinvar_label_cannot_change_the_classification(tmp_path):
+    """Same variant, opposite ClinVar labels: the classifier must give the same answer."""
+    benign_path = tmp_path / "says_benign.vcf.gz"
+    pathogenic_path = tmp_path / "says_pathogenic.vcf.gz"
+    write_test_vcf(benign_path, clin_sig="benign", with_sample=False)
+    write_test_vcf(pathogenic_path, clin_sig="pathogenic", with_sample=False)
+
+    result_1 = classify_table(read_vep_vcf(benign_path), REGIONS)
+    result_2 = classify_table(read_vep_vcf(pathogenic_path), REGIONS)
+
+    assert result_1.loc[0, "label"] == result_2.loc[0, "label"] == "Likely pathogenic"
+    assert not any("clin" in column.lower() for column in result_1.columns)
