@@ -1,5 +1,5 @@
 """Unit tests: every ACMG rule and every label band, checked on small made-up variants."""
-from herediscan.rules import ba1, bs1, pm2, pvs1, pp3, bp4
+from herediscan.rules import ba1, bs1, pm2, pvs1, pp3, bp4, bp7
 from herediscan.classifier import classify, code_points, in_regions
 
 
@@ -124,4 +124,27 @@ def test_in_regions_edges():
     assert in_regions("chr17", 200, regions)
     assert not in_regions("chr17", 100, regions)
     assert not in_regions("chr13", 150, regions)
+
+
+
+# ---- Synonymous variants (BP7) ----
+
+def test_bp7_synonymous_away_from_splice_site():
+    assert bp7(make_variant(consequence="synonymous_variant")) == "BP7"
+
+
+def test_bp7_not_for_synonymous_in_splice_region():
+    assert bp7(make_variant(consequence="splice_region_variant&synonymous_variant")) is None
+
+
+def test_bp7_not_for_missense():
+    assert bp7(make_variant(consequence="missense_variant")) is None
+
+
+def test_bp7_is_worth_minus_one_point():
+    assert code_points("BP7") == -1
+    assert classify(["BP7"]) == ("Likely benign", -1)
+
+
+
 

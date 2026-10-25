@@ -8,7 +8,7 @@ from herediscan.rules import evaluate
 POINTS = {"Supporting": 1, "Moderate": 2, "Strong": 4, "VeryStrong": 8}
 
 # strength of each code when it is written without a suffix (e.g. 'BP4' rather than 'BP4_Moderate')
-DEFAULT_STRENGTH = {"PVS1": "VeryStrong", "BS1": "Strong", "PP3": "Supporting", "BP4": "Supporting"}
+DEFAULT_STRENGTH = {"PVS1": "VeryStrong", "BS1": "Strong", "PP3": "Supporting", "BP4": "Supporting", "BP7": "Supporting"}
 
 
 def code_points(code):

@@ -95,9 +95,25 @@ def bp4(variant):
     return None
 
 
+SPLICE_CONSEQUENCES = {"splice_region_variant", "splice_donor_region_variant", "splice_donor_5th_base_variant",
+                       "splice_polypyrimidine_tract_variant", "splice_donor_variant", "splice_acceptor_variant"}
+
+
+def bp7(variant):
+    """BP7 (benign, supporting): synonymous variant that is not in or near a splice site.
+
+    ACMG also asks for a splicing prediction; HerediScan has none (no SpliceAI), so any variant
+    that VEP flags as in or near a splice region is excluded instead (a conservative substitute).
+    """
+    consequences = _consequences(variant)
+    if "synonymous_variant" in consequences and not consequences & SPLICE_CONSEQUENCES:
+        return "BP7"
+    return None
+
+
 # ---- Run all rules on one variant ----
 
-RULES = [ba1, bs1, pm2, pvs1, pp3, bp4]
+RULES = [ba1, bs1, pm2, pvs1, pp3, bp4, bp7]
 
 
 def evaluate(variant):
