@@ -2,7 +2,7 @@
 from herediscan.rules import ba1, bs1, pm2, pvs1, pp3, bp4, bp7
 from herediscan.classifier import classify, code_points, in_regions
 from herediscan.transcripts import escapes_nmd
-
+import herediscan.rules as rules
 
 def make_variant(**changes):
     """A neutral made-up variant; each test changes only the fields it is about."""
@@ -43,35 +43,49 @@ def test_pm2_not_when_seen_in_gnomad():
     assert pm2(make_variant(gnomad_exomes_af=0.00001)) is None
 
 
-# ---- Loss of function: ClinGen PVS1 decision tree ----
+# ---- Loss of function (PVS1) ----
+# The final classifier uses the simple last-exon rule (USE_PVS1_TREE = False).
+# The ClinGen tree tests switch the tree on with pytest's monkeypatch, for that one test only.
 
-def test_pvs1_frameshift_with_nmd_is_very_strong():
+def test_pvs1_frameshift_is_very_strong():
     assert pvs1(make_variant(consequence="frameshift_variant", exon="10/27")) == "PVS1"
 
 
-def test_pvs1_escapes_nmd_and_removes_more_than_10_percent_is_strong():
-    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
-                           protein_position=2000, protein_length=3418)
-    assert pvs1(variant) == "PVS1_Strong"
-
-
-def test_pvs1_escapes_nmd_and_removes_less_than_10_percent_is_moderate():
-    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
-                           protein_position=3326, protein_length=3418)   # like BRCA2 p.Lys3326Ter
-    assert pvs1(variant) == "PVS1_Moderate"
-
-
-def test_pvs1_start_lost_is_moderate():
-    assert pvs1(make_variant(consequence="start_lost", exon="2/27")) == "PVS1_Moderate"
-
-
-def test_pvs1_canonical_splice_site():
-    assert pvs1(make_variant(consequence="splice_donor_variant")) == "PVS1"
+def test_pvs1_simple_rule_last_exon_is_moderate():
+    assert pvs1(make_variant(consequence="stop_gained", exon="27/27")) == "PVS1_Moderate"
 
 
 def test_pvs1_not_for_missense():
     assert pvs1(make_variant(consequence="missense_variant", exon="10/27")) is None
 
+
+def test_tree_nmd_is_very_strong(monkeypatch):
+    monkeypatch.setattr(rules, "USE_PVS1_TREE", True)
+    assert pvs1(make_variant(consequence="frameshift_variant", exon="10/27")) == "PVS1"
+
+
+def test_tree_escapes_nmd_more_than_10_percent_is_strong(monkeypatch):
+    monkeypatch.setattr(rules, "USE_PVS1_TREE", True)
+    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
+                           protein_position=2000, protein_length=3418)
+    assert pvs1(variant) == "PVS1_Strong"
+
+
+def test_tree_escapes_nmd_less_than_10_percent_is_moderate(monkeypatch):
+    monkeypatch.setattr(rules, "USE_PVS1_TREE", True)
+    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
+                           protein_position=3326, protein_length=3418)   # like BRCA2 p.Lys3326Ter
+    assert pvs1(variant) == "PVS1_Moderate"
+
+
+def test_tree_start_lost_is_moderate(monkeypatch):
+    monkeypatch.setattr(rules, "USE_PVS1_TREE", True)
+    assert pvs1(make_variant(consequence="start_lost", exon="2/27")) == "PVS1_Moderate"
+
+
+def test_tree_canonical_splice_site(monkeypatch):
+    monkeypatch.setattr(rules, "USE_PVS1_TREE", True)
+    assert pvs1(make_variant(consequence="splice_donor_variant")) == "PVS1"
 
 # ---- Escaping NMD (transcripts.py) ----
 

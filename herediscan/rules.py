@@ -18,6 +18,9 @@ BP4_REVEL = [(0.016, "BP4_Strong"), (0.183, "BP4_Moderate"), (0.290, "BP4")]
 LOF_CONSEQUENCES = {"stop_gained", "frameshift_variant", "splice_donor_variant",
                     "splice_acceptor_variant", "start_lost"}
 
+# PVS1 method: True = ClinGen decision tree (tested, git tag v0.3-pvs1-tree);
+# False = simpler last-exon rule (chosen for the final classifier, see Methods)
+USE_PVS1_TREE = False
 
 def population_af(variant):
     """Overall gnomAD v4.1 frequency: the higher of exomes and genomes, or None if absent from both."""
@@ -71,6 +74,11 @@ def pvs1(variant):
     consequences = _consequences(variant)
     if not consequences & LOF_CONSEQUENCES:
         return None
+    if not USE_PVS1_TREE:                      # simpler rule chosen for the final classifier
+        exon = variant["exon"]
+        if exon and "/" in exon and exon.split("/")[0] == exon.split("/")[1]:
+            return "PVS1_Moderate"             # last exon
+        return "PVS1"
     if "start_lost" in consequences:
         return "PVS1_Moderate"
     if consequences & {"splice_donor_variant", "splice_acceptor_variant"}:
