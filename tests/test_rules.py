@@ -1,12 +1,14 @@
 """Unit tests: every ACMG rule and every label band, checked on small made-up variants."""
 from herediscan.rules import ba1, bs1, pm2, pvs1, pp3, bp4, bp7
 from herediscan.classifier import classify, code_points, in_regions
+from herediscan.transcripts import escapes_nmd
 
 
 def make_variant(**changes):
     """A neutral made-up variant; each test changes only the fields it is about."""
-    variant = {"consequence": "intron_variant", "exon": "", "revel": None,
-               "gnomad_exomes_af": 0.001, "gnomad_genomes_af": None}
+    variant = {"gene": "BRCA2", "pos": 1000, "consequence": "intron_variant", "exon": "", "revel": None,
+               "gnomad_exomes_af": 0.001, "gnomad_genomes_af": None,
+               "escapes_nmd": False, "protein_position": None, "protein_length": None}
     variant.update(changes)
     return variant
 
@@ -41,18 +43,59 @@ def test_pm2_not_when_seen_in_gnomad():
     assert pm2(make_variant(gnomad_exomes_af=0.00001)) is None
 
 
-# ---- Loss of function (PVS1) ----
+# ---- Loss of function: ClinGen PVS1 decision tree ----
 
-def test_pvs1_frameshift():
-    assert pvs1(make_variant(consequence="frameshift_variant", exon="10/23")) == "PVS1"
+def test_pvs1_frameshift_with_nmd_is_very_strong():
+    assert pvs1(make_variant(consequence="frameshift_variant", exon="10/27")) == "PVS1"
 
 
-def test_pvs1_last_exon_is_moderate():
-    assert pvs1(make_variant(consequence="stop_gained", exon="27/27")) == "PVS1_Moderate"
+def test_pvs1_escapes_nmd_and_removes_more_than_10_percent_is_strong():
+    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
+                           protein_position=2000, protein_length=3418)
+    assert pvs1(variant) == "PVS1_Strong"
+
+
+def test_pvs1_escapes_nmd_and_removes_less_than_10_percent_is_moderate():
+    variant = make_variant(consequence="stop_gained", exon="27/27", escapes_nmd=True,
+                           protein_position=3326, protein_length=3418)   # like BRCA2 p.Lys3326Ter
+    assert pvs1(variant) == "PVS1_Moderate"
+
+
+def test_pvs1_start_lost_is_moderate():
+    assert pvs1(make_variant(consequence="start_lost", exon="2/27")) == "PVS1_Moderate"
+
+
+def test_pvs1_canonical_splice_site():
+    assert pvs1(make_variant(consequence="splice_donor_variant")) == "PVS1"
 
 
 def test_pvs1_not_for_missense():
-    assert pvs1(make_variant(consequence="missense_variant", exon="10/23")) is None
+    assert pvs1(make_variant(consequence="missense_variant", exon="10/27")) is None
+
+
+# ---- Escaping NMD (transcripts.py) ----
+
+EXONS = {("BRCA2", 26): (1000, 1199), ("BRCA1", 22): (5000, 5060)}   # made-up exon positions
+
+
+def test_last_exon_escapes_nmd():
+    assert escapes_nmd(make_variant(gene="BRCA2", exon="27/27", pos=9999), EXONS)
+
+
+def test_end_of_second_last_exon_escapes_nmd_plus_strand():
+    assert escapes_nmd(make_variant(gene="BRCA2", exon="26/27", pos=1180), EXONS)       # 19 bases from the end
+
+
+def test_start_of_second_last_exon_does_not_escape_nmd():
+    assert not escapes_nmd(make_variant(gene="BRCA2", exon="26/27", pos=1010), EXONS)   # 189 bases from the end
+
+
+def test_second_last_exon_on_minus_strand_counts_from_the_left():
+    assert escapes_nmd(make_variant(gene="BRCA1", exon="22/23", pos=5010), EXONS)       # 10 bases from the 3' end
+
+
+def test_earlier_exon_does_not_escape_nmd():
+    assert not escapes_nmd(make_variant(gene="BRCA2", exon="10/27", pos=500), EXONS)
 
 
 # ---- Computational evidence (PP3, BP4) ----
@@ -82,10 +125,30 @@ def test_no_computational_evidence_in_the_middle():
     assert pp3(variant) is None and bp4(variant) is None
 
 
+# ---- Synonymous variants (BP7) ----
+
+def test_bp7_synonymous_away_from_splice_site():
+    assert bp7(make_variant(consequence="synonymous_variant")) == "BP7"
+
+
+def test_bp7_not_for_synonymous_in_splice_region():
+    assert bp7(make_variant(consequence="splice_region_variant&synonymous_variant")) is None
+
+
+def test_bp7_not_for_missense():
+    assert bp7(make_variant(consequence="missense_variant")) is None
+
+
+def test_bp7_is_worth_minus_one_point():
+    assert code_points("BP7") == -1
+    assert classify(["BP7"]) == ("Likely benign", -1)
+
+
 # ---- Points and labels (Tavtigian et al. 2020) ----
 
 def test_code_points():
     assert code_points("PVS1") == 8
+    assert code_points("PVS1_Strong") == 4
     assert code_points("PP3_Moderate") == 2
     assert code_points("PM2_Supporting") == 1
     assert code_points("BS1") == -4
@@ -124,27 +187,3 @@ def test_in_regions_edges():
     assert in_regions("chr17", 200, regions)
     assert not in_regions("chr17", 100, regions)
     assert not in_regions("chr13", 150, regions)
-
-
-
-# ---- Synonymous variants (BP7) ----
-
-def test_bp7_synonymous_away_from_splice_site():
-    assert bp7(make_variant(consequence="synonymous_variant")) == "BP7"
-
-
-def test_bp7_not_for_synonymous_in_splice_region():
-    assert bp7(make_variant(consequence="splice_region_variant&synonymous_variant")) is None
-
-
-def test_bp7_not_for_missense():
-    assert bp7(make_variant(consequence="missense_variant")) is None
-
-
-def test_bp7_is_worth_minus_one_point():
-    assert code_points("BP7") == -1
-    assert classify(["BP7"]) == ("Likely benign", -1)
-
-
-
-

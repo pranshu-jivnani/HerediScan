@@ -17,6 +17,7 @@ import pandas as pd
 
 from herediscan.vcf_reader import read_vep_vcf
 from herediscan.classifier import classify_table, load_regions
+from herediscan.transcripts import load_exons
 
 # ---- Settings ----
 PROJECT = Path("/mnt/c/HerediScan")
@@ -34,7 +35,7 @@ ORDER = ["P/LP", "VUS", "B/LB"]
 
 # ---- 1. Classify the blind variants (the answer key is not opened yet) ----
 variants = read_vep_vcf(VEP_VCF)
-result = classify_table(variants, load_regions(PANEL))
+result = classify_table(variants, load_regions(PANEL), load_exons(PANEL))
 
 # ---- 2. Only now join the experts' labels, matching on position and alleles ----
 answers = pd.read_csv(ANSWER_KEY, sep="\t")

@@ -58,19 +58,29 @@ def _consequences(variant):
 
 
 def pvs1(variant):
-    """PVS1 (very strong pathogenic): the variant is expected to destroy the gene's function.
+    """PVS1 (pathogenic): the variant is expected to destroy the gene's function.
 
-    Reduced to PVS1_Moderate in the last exon, where the faulty message may escape
-    nonsense-mediated decay (e.g. BRCA2 p.Lys3326Ter, a known benign last-exon stop).
+    Follows the ClinGen PVS1 decision tree (Abou Tayoun et al. 2018), simplified:
+    - stop/frameshift that undergoes nonsense-mediated decay (NMD)  -> PVS1
+    - stop/frameshift that escapes NMD and removes > 10% of the protein -> PVS1_Strong
+    - stop/frameshift that escapes NMD and removes <= 10% of the protein -> PVS1_Moderate
+    - start codon lost -> PVS1_Moderate
+    - canonical splice site (+/-1, 2) -> PVS1 (exon-skipping effects not modelled: limitation)
+    The tree's "is the removed region critical?" question needs gene-specific knowledge and is not used.
     """
-    if not _consequences(variant) & LOF_CONSEQUENCES:
+    consequences = _consequences(variant)
+    if not consequences & LOF_CONSEQUENCES:
         return None
-    exon = variant["exon"]                     # e.g. '27/27' = exon 27 of 27
-    if exon and "/" in exon:
-        number, total = exon.split("/")
-        if number == total:
-            return "PVS1_Moderate"
-    return "PVS1"
+    if "start_lost" in consequences:
+        return "PVS1_Moderate"
+    if consequences & {"splice_donor_variant", "splice_acceptor_variant"}:
+        return "PVS1"
+    if not variant.get("escapes_nmd", False):
+        return "PVS1"
+    position, length = variant.get("protein_position"), variant.get("protein_length")
+    if not pd.isna(position) and not pd.isna(length) and (length - position) / length > 0.10:
+        return "PVS1_Strong"
+    return "PVS1_Moderate"
 
 
 def pp3(variant):
