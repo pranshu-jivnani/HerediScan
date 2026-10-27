@@ -1,0 +1,22 @@
+# HerediScan package description: how Python builds and installs it.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "herediscan"
+version = "0.1.0"
+description = "Detect and classify germline variants in hereditary breast and ovarian cancer genes (research use only)"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Pranshu Jivnani"}]
+requires-python = ">=3.10"
+dependencies = ["pandas", "typer", "matplotlib"]
+
+# the terminal command 'herediscan' runs the 'app' object in herediscan/cli.py
+[project.scripts]
+herediscan = "herediscan.cli:app"
+
+[tool.setuptools]
+packages = ["herediscan"]
+
