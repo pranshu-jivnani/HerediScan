@@ -1,7 +1,9 @@
 """Tests for the VEP reader, including proof that ClinVar labels cannot reach the classifier."""
 import gzip
 
-from herediscan.vcf_reader import read_vep_vcf
+import pytest
+
+from herediscan.vcf_reader import VcfFormatError, read_vep_vcf
 from herediscan.classifier import classify_table
 
 CSQ_FIELDS = ["Allele", "Consequence", "IMPACT", "SYMBOL", "Gene", "Feature", "BIOTYPE", "EXON",
@@ -55,3 +57,34 @@ def test_clinvar_label_cannot_change_the_classification(tmp_path):
 
     assert result_1.loc[0, "label"] == result_2.loc[0, "label"] == "Likely pathogenic"
     assert not any("clin" in column.lower() for column in result_1.columns)
+
+
+
+# ---- Input checks: a wrong file must stop with a clear VcfFormatError, not crash ----
+
+def test_uncompressed_file_is_rejected(tmp_path):
+    path = tmp_path / "plain.vcf.gz"
+    path.write_text("##fileformat=VCFv4.2\n")              # plain text, despite the .gz name
+    with pytest.raises(VcfFormatError, match="not gzip-compressed"):
+        read_vep_vcf(path)
+
+
+def test_vcf_without_vep_annotation_is_rejected(tmp_path):
+    path = tmp_path / "no_vep.vcf.gz"
+    with gzip.open(path, "wt") as f:
+        f.write("##fileformat=VCFv4.2\n"
+                "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+                "chr17\t43124050\t.\tACT\tA\t.\t.\t.\n")
+    with pytest.raises(VcfFormatError, match="no VEP annotation"):
+        read_vep_vcf(path)
+
+
+def test_vep_vcf_missing_a_required_field_is_rejected(tmp_path):
+    path = tmp_path / "no_revel.vcf.gz"
+    write_test_vcf(path, clin_sig="", with_sample=False)
+    with gzip.open(path, "rt") as f:
+        text = f.read()
+    with gzip.open(path, "wt") as f:
+        f.write(text.replace("|REVEL|", "|NOT_REVEL|"))     # as if VEP ran without the REVEL plugin
+    with pytest.raises(VcfFormatError, match="REVEL"):
+        read_vep_vcf(path)

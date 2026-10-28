@@ -9,7 +9,7 @@ import typer
 from herediscan import __version__
 from herediscan.classifier import classify_table, load_regions
 from herediscan.transcripts import load_exons
-from herediscan.vcf_reader import read_vep_vcf
+from herediscan.vcf_reader import VcfFormatError, read_vep_vcf
 
 # default reporting region: the 147 MANE coding exons +/- 20 bp, stored with the code
 DEFAULT_PANEL = Path(__file__).resolve().parents[1] / "assets" / "panels" / "hbo6_mane_cds20_grch38.bed"
@@ -51,7 +51,11 @@ def classify(
                                help="BED file of the reporting region. Default: 147 MANE coding exons +/- 20 bp."),
 ):
     """Classify the variants in a VEP-annotated VCF with the ACMG/AMP rules (five labels)."""
-    variants = read_vep_vcf(vcf)
+    try:
+        variants = read_vep_vcf(vcf)
+    except VcfFormatError as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1)
     if variants.empty:
         typer.echo("No variants in the six genes were found in this VCF.", err=True)
         raise typer.Exit(code=1)
