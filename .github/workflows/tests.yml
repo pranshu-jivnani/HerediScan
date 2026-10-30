@@ -1,0 +1,27 @@
+# Run the HerediScan tests on GitHub's own clean Linux machine after every push.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install HerediScan from this clone (as on the laptop) and pytest
+        run: pip install -e . pytest
+
+      - name: Check the command is installed
+        run: herediscan --version
+
+      - name: Run all tests
+        run: pytest -q

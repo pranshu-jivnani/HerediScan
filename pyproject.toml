@@ -11,7 +11,7 @@ readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Pranshu Jivnani"}]
 requires-python = ">=3.10"
-dependencies = ["pandas", "typer", "matplotlib"]
+dependencies = ["pandas", "typer", "jinja2", "matplotlib"]
 
 # the terminal command 'herediscan' runs the 'app' object in herediscan/cli.py
 [project.scripts]

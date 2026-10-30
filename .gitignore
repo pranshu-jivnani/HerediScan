@@ -16,3 +16,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
+
+# small test files are allowed in git
+!tests/data/*.vcf.gz
+!tests/data/
