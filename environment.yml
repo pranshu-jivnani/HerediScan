@@ -9,6 +9,7 @@ dependencies:
   - python=3.11
   - nextflow
   - samtools
+  - seqtk
   - bcftools
   - htslib
   - bedtools
