@@ -20,3 +20,6 @@ herediscan = "herediscan.cli:app"
 [tool.setuptools]
 packages = ["herediscan"]
 
+
+[tool.setuptools.package-data]
+herediscan = ["templates/*.html"]
