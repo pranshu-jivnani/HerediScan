@@ -2,6 +2,8 @@
 
 Research and education use only: not a clinical diagnostic tool.
 """
+import shutil
+import subprocess
 from pathlib import Path
 
 import typer
@@ -12,8 +14,12 @@ from herediscan.report import render_report
 from herediscan.transcripts import load_exons
 from herediscan.vcf_reader import VcfFormatError, read_vep_vcf
 
+# the code folder: main.nf lives here, and Nextflow's -resume history (.nextflow/) is kept here
+PIPELINE_DIR = Path(__file__).resolve().parents[1]
 # default reporting region: the 147 MANE coding exons +/- 20 bp, stored with the code
-DEFAULT_PANEL = Path(__file__).resolve().parents[1] / "assets" / "panels" / "hbo6_mane_cds20_grch38.bed"
+DEFAULT_PANEL = PIPELINE_DIR / "assets" / "panels" / "hbo6_mane_cds20_grch38.bed"
+# Nextflow work folder (intermediate files), kept inside Ubuntu for speed
+DEFAULT_WORK = Path.home() / "herediscan_work"
 
 REPORT_COLUMNS = ["chrom", "pos", "ref", "alt", "genotype", "gene", "transcript", "hgvsc", "hgvsp",
                   "consequence", "max_af", "revel", "evidence", "points", "label"]
@@ -90,6 +96,20 @@ def _print_summary(result, reported):
         typer.echo(f"  {label}: {count}")
 
 
+def _check_tools():
+    """Stop with a clear message if Nextflow is missing or Docker is not running."""
+    if shutil.which("nextflow") is None:
+        typer.echo("Error: Nextflow was not found. Activate the environment first: conda activate herediscan",
+                   err=True)
+        raise typer.Exit(code=1)
+    docker_running = (shutil.which("docker") is not None
+                      and subprocess.run(["docker", "info"], capture_output=True).returncode == 0)
+    if not docker_running:
+        typer.echo("Error: Docker is not running. Start Docker Desktop, wait until it says it is running, "
+                   "then try again.", err=True)
+        raise typer.Exit(code=1)
+
+
 # ---- Commands ----
 
 @app.command()
@@ -129,3 +149,40 @@ def report(
     typer.echo(f"Saved: {tsv_file}")
     typer.echo(f"Saved: {html_file}")
 
+
+@app.command()
+def run(
+    reads: str = typer.Option(..., "--reads",
+                              help="Read pairs to analyse, IN QUOTES, e.g. '/data/*_R{1,2}.fastq.gz'."),
+    out: Path = typer.Option(..., "--out", file_okay=False,
+                             help="Folder for all results (created if needed)."),
+    work_dir: Path = typer.Option(DEFAULT_WORK, "--work-dir", file_okay=False,
+                                  help="Nextflow work folder for intermediate files (reused by -resume)."),
+):
+    """Run the whole pipeline (QC, alignment, calling, annotation), then classify and report every sample."""
+    _check_tools()
+
+    # Nextflow is started from the code folder (so -resume finds its history), so relative paths
+    # given by the user are first turned into full paths from the folder the user is in
+    if not Path(reads).is_absolute():
+        reads = str(Path.cwd() / reads)
+    out = out.resolve()
+    command = ["nextflow", "run", str(PIPELINE_DIR / "main.nf"), "-w", str(work_dir.resolve()), "-resume",
+               "--reads", reads, "--outdir", str(out)]
+    typer.echo("Running: " + " ".join(command) + "\n")
+    finished = subprocess.run(command, cwd=PIPELINE_DIR)
+    if finished.returncode != 0:
+        typer.echo(f"Error: the pipeline stopped (exit code {finished.returncode}). Fix the problem shown above "
+                   "and run the same command again: finished steps are reused (-resume).", err=True)
+        raise typer.Exit(code=finished.returncode)
+
+    # classify and report every sample, using the DeepVariant calls (the default caller)
+    vcfs = sorted((out / "annotation").glob("*.dv.vep.vcf.gz"))
+    if not vcfs:
+        typer.echo(f"Error: the pipeline finished but no DeepVariant VEP files were found in {out / 'annotation'}",
+                   err=True)
+        raise typer.Exit(code=1)
+    for vcf in vcfs:
+        typer.echo(f"\n== {_sample_name(vcf)}")
+        report(vcf=vcf, out=out / "classification", panel=DEFAULT_PANEL)
+    typer.echo(f"\nDone: {len(vcfs)} sample(s). Reports in {out / 'classification'}")
