@@ -9,6 +9,7 @@ import pandas as pd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from herediscan import __version__
+from herediscan.charts import coverage_chart_svg
 
 LABELS = ["Pathogenic", "Likely pathogenic", "VUS", "Likely benign", "Benign"]
 GENES = ["BRCA1", "BRCA2", "PALB2", "TP53", "ATM", "CHEK2"]
@@ -56,5 +57,6 @@ def render_report(table, sample, vcf_name, panel_name, qc=None):
         gene_summary=gene_summary(table),
         variants=variant_rows(table),
         qc=qc,
+        coverage_svg=coverage_chart_svg(qc) if qc else None,
     )
 

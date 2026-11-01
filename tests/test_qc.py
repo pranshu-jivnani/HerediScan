@@ -37,6 +37,9 @@ def write_results(folder, sample="S1", tp53_ex11_ok=119):
         f"{sample}\t475\t0.025\n")
     with gzip.open(folder / "coverage" / f"{sample}.genes.regions.bed.gz", "wt") as f:
         f.write("chr17\t7661778\t7687546\tTP53\t45.5\n")
+    with gzip.open(folder / "coverage" / f"{sample}.exons.regions.bed.gz", "wt") as f:
+        f.write("chr17\t7669591\t7669710\tTP53_ex11\t25.0\n"
+                "chr17\t7673514\t7673628\tTP53_ex9\t45.0\n")
     with gzip.open(folder / "coverage" / f"{sample}.exons.thresholds.bed.gz", "wt") as f:
         f.write("#chrom\tstart\tend\tregion\t20X\t30X\t100X\n"
                 f"chr17\t7669591\t7669710\tTP53_ex11\t{tp53_ex11_ok}\t50\t0\n"
@@ -52,6 +55,8 @@ def test_sample_qc_reads_all_five_files(tmp_path):
     assert qc["alignment"]["properly_paired_pct"] == pytest.approx(98.0)
     assert qc["duplication_pct"] == pytest.approx(2.5)
     assert qc["genes"] == [{"gene": "TP53", "mean_depth": 45.5}]
+    assert qc["exon_depth"] == [{"exon": "TP53_ex11", "mean_depth": 25.0},
+                                {"exon": "TP53_ex9", "mean_depth": 45.0}]
     assert qc["exon_count"] == 2
     assert qc["flagged_exons"] == []
     assert qc["reporting_pct_ok"] == pytest.approx(100.0)
@@ -87,4 +92,5 @@ def test_report_with_results_folder_adds_quality_and_coverage(tmp_path):
     assert "Depth standard NOT met: 1 of 2 exons" in result.output
     html = (out / "HG002_panel.dv.vep.report.html").read_text(encoding="utf-8")
     assert "Quality and coverage" in html and "TP53_ex11" in html
-    
+    assert "Mean depth per exon" in html
+    assert "<svg" in html and "<?xml" not in html          # chart inside the page, without the file header

@@ -15,6 +15,7 @@
   th, td { border: 1px solid #ccc; padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
   th { background: #f2f2f2; }
   td.num { text-align: right; }
+  .chart svg { max-width: 100%; height: auto; }
   .label { padding: 0.15em 0.5em; border-radius: 4px; font-weight: bold; white-space: nowrap;
            -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .Pathogenic { background: #f8d7da; color: #842029; }
@@ -78,6 +79,9 @@
   <tr><td>{{ g.gene }}</td><td class="num">{{ "%.1f" | format(g.mean_depth) }}</td></tr>
   {% endfor %}
 </table>
+
+<h3>Mean depth per exon</h3>
+<div class="chart">{{ coverage_svg | safe }}</div>
 
 {% if qc.flagged_exons %}
 <h3>Low-coverage exons (any base below {{ qc.min_depth }}x)</h3>

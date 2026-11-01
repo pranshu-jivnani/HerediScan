@@ -54,6 +54,11 @@ def read_gene_depth(path):
     return genes[["gene", "mean_depth"]].to_dict("records")
 
 
+def read_exon_depth(path):
+    """Mean depth per exon, in panel order (mosdepth regions file for the exon panel; used for the chart)."""
+    exons = pd.read_csv(path, sep="\t", header=None, names=["chrom", "start", "end", "exon", "mean_depth"])
+    return exons[["exon", "mean_depth"]].to_dict("records")
+
 def read_exon_coverage(path, min_depth=MIN_DEPTH):
     """Per exon: length, bases covered at >= min_depth, percent, and a flag if any base is below it."""
     exons = pd.read_csv(path, sep="\t")                  # columns: #chrom start end region 20X 30X 100X
@@ -75,6 +80,7 @@ def sample_qc(results_dir, sample, min_depth=MIN_DEPTH):
             "alignment": read_flagstat(results / "alignment" / f"{sample}.flagstat"),
             "duplication_pct": read_duplication(results / "alignment" / f"{sample}.md.metrics.txt"),
             "genes": read_gene_depth(results / "coverage" / f"{sample}.genes.regions.bed.gz"),
+            "exon_depth": read_exon_depth(results / "coverage" / f"{sample}.exons.regions.bed.gz"),
             "min_depth": min_depth,
             "exon_count": len(exons),
             "reporting_bases": int(exons["length"].sum()),
