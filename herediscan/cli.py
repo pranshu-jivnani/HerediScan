@@ -10,6 +10,7 @@ import typer
 
 from herediscan import __version__
 from herediscan.classifier import classify_table, load_regions
+from herediscan.qc import sample_qc
 from herediscan.report import render_report
 from herediscan.transcripts import load_exons
 from herediscan.vcf_reader import VcfFormatError, read_vep_vcf
@@ -54,6 +55,11 @@ def _sample_name(vcf):
     return vcf.name.replace(".vcf.gz", "")
 
 
+def _pipeline_sample(vcf):
+    """'HG002_panel.dv.vep.vcf.gz' -> 'HG002_panel' (the name the pipeline uses for QC and coverage files)."""
+    return vcf.name.split(".")[0]
+
+
 def _panel_description(panel):
     """Text for the report: say clearly whether the default exon panel or a custom BED was used."""
     if panel.resolve() == DEFAULT_PANEL:
@@ -96,6 +102,21 @@ def _print_summary(result, reported):
         typer.echo(f"  {label}: {count}")
 
 
+def _load_qc(results, vcf):
+    """Read the quality and coverage files for this sample; stop clearly if one is missing."""
+    try:
+        qc = sample_qc(results, _pipeline_sample(vcf))
+    except FileNotFoundError as error:
+        typer.echo(f"Error: quality/coverage file not found: {error.filename}", err=True)
+        raise typer.Exit(code=1)
+    if qc["flagged_exons"]:
+        typer.echo(f"Depth standard NOT met: {len(qc['flagged_exons'])} of {qc['exon_count']} exons "
+                   f"have bases below {qc['min_depth']}x ({qc['reporting_pct_ok']:.2f}% of bases covered)")
+    else:
+        typer.echo(f"Depth standard met: every reporting base at {qc['min_depth']}x or more")
+    return qc
+
+
 def _check_tools():
     """Stop with a clear message if Nextflow is missing or Docker is not running."""
     if shutil.which("nextflow") is None:
@@ -135,14 +156,18 @@ def report(
                              help="Folder for the results (created if needed)."),
     panel: Path = typer.Option(DEFAULT_PANEL, "--panel", exists=True, dir_okay=False, readable=True,
                                help="BED file of the reporting region. Default: 147 MANE coding exons +/- 20 bp."),
+    results: Path = typer.Option(None, "--results", exists=True, file_okay=False,
+                                 help="HerediScan results folder of this sample (adds read quality and "
+                                      "coverage, and flags exons with any base below 20x)."),
 ):
     """Classify a VEP-annotated VCF and write an HTML report (plus the .classified.tsv table)."""
     result, reported = _classify_vcf(vcf, panel)
     _print_summary(result, reported)
+    qc = _load_qc(results, vcf) if results is not None else None
     tsv_file = _save_table(reported, vcf, out)
 
     html = render_report(reported, sample=_sample_name(vcf), vcf_name=vcf.name,
-                         panel_name=_panel_description(panel))
+                         panel_name=_panel_description(panel), qc=qc)
     html_file = out / (_sample_name(vcf) + ".report.html")
     html_file.write_text(html, encoding="utf-8")
 
@@ -184,5 +209,5 @@ def run(
         raise typer.Exit(code=1)
     for vcf in vcfs:
         typer.echo(f"\n== {_sample_name(vcf)}")
-        report(vcf=vcf, out=out / "classification", panel=DEFAULT_PANEL)
+        report(vcf=vcf, out=out / "classification", panel=DEFAULT_PANEL, results=out)
     typer.echo(f"\nDone: {len(vcfs)} sample(s). Reports in {out / 'classification'}")

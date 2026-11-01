@@ -39,7 +39,7 @@ def variant_rows(table):
     return [{key: (None if pd.isna(value) else value) for key, value in row.items()} for row in rows]
 
 
-def render_report(table, sample, vcf_name, panel_name):
+def render_report(table, sample, vcf_name, panel_name, qc=None):
     """Fill the HTML template with one sample's classified variants; return the page as text.
 
     table must hold only variants inside the reporting region, with evidence already joined into text.
@@ -55,5 +55,6 @@ def render_report(table, sample, vcf_name, panel_name):
         labels=LABELS,
         gene_summary=gene_summary(table),
         variants=variant_rows(table),
+        qc=qc,
     )
 
