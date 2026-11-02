@@ -46,3 +46,17 @@ def test_report_with_no_variants_says_so():
     html = render_report(make_table().iloc[0:0], sample="EMPTY", vcf_name="x.vcf.gz", panel_name="p")
     assert "No variants were found inside the reporting region." in html
 
+
+def test_report_with_explanations_marks_them_as_ai_and_flags_failed_ones():
+    table = make_table().assign(explanation=["First text.", "Second text.", "Third text."],
+                                explanation_ok=[True, True, False])
+    html = render_report(table, sample="TEST", vcf_name="t.vcf.gz", panel_name="p", explain_model="fake-model")
+    assert "AI-generated" in html
+    assert "fake-model" in html
+    assert "Third text." in html
+    assert html.count("failed an automatic check") == 1      # only the one explanation that failed
+
+
+def test_report_without_explain_has_no_explanations():
+    html = render_report(make_table(), sample="TEST", vcf_name="t.vcf.gz", panel_name="p")
+    assert "AI-generated" not in html

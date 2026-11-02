@@ -9,8 +9,9 @@ from pathlib import Path
 import pandas as pd
 from typer.testing import CliRunner
 
-from herediscan import __version__
+from herediscan import __version__, cli
 from herediscan.cli import app
+from herediscan.explain import explain_table
 
 HG002_VCF = Path(__file__).parent / "data" / "HG002_panel.dv.vep.vcf.gz"
 runner = CliRunner()
@@ -39,3 +40,32 @@ def test_report_on_hg002_gives_the_known_answer(tmp_path):
 def test_missing_vcf_is_a_usage_error(tmp_path):
     result = runner.invoke(app, ["classify", "--vcf", str(tmp_path / "nothing.vcf.gz"), "--out", str(tmp_path)])
     assert result.exit_code == 2            # 2 = the command was used wrongly (here: file does not exist)
+
+
+def test_explain_stops_clearly_when_the_model_is_not_available(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "model_available", lambda model: False)       # as if Ollama were not running
+    result = runner.invoke(app, ["report", "--vcf", str(HG002_VCF), "--out", str(tmp_path), "--explain"])
+    assert result.exit_code == 1
+    assert "--explain needs Ollama" in result.output
+    assert not (tmp_path / "HG002_panel.dv.vep.report.html").exists()       # stopped before doing any work
+
+
+def test_report_with_explain_adds_explanations_and_saves_the_log(tmp_path, monkeypatch):
+    def fake_explain_table(table, log_path, model):
+        # the real explain_table, but with a fake model, so Ollama is not needed
+        return explain_table(table, log_path, model=model, ask=lambda prompt, model, url: "Fake answer. Second one.")
+
+    monkeypatch.setattr(cli, "model_available", lambda model: True)
+    monkeypatch.setattr(cli, "explain_table", fake_explain_table)
+    result = runner.invoke(app, ["report", "--vcf", str(HG002_VCF), "--out", str(tmp_path), "--explain"])
+    assert result.exit_code == 0, result.output
+    assert "0 passed the automatic checks, 15 flagged" in result.output     # the fake answer names no label
+
+    log = (tmp_path / "HG002_panel.dv.vep.explain.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(log) == 15
+    html = (tmp_path / "HG002_panel.dv.vep.report.html").read_text(encoding="utf-8")
+    assert html.count("Fake answer. Second one.") == 15
+    assert "AI-generated" in html
+    table = pd.read_csv(tmp_path / "HG002_panel.dv.vep.classified.tsv", sep="\t")
+    assert "explanation" not in table.columns                               # the table holds the rules' result only
+    

@@ -40,10 +40,12 @@ def variant_rows(table):
     return [{key: (None if pd.isna(value) else value) for key, value in row.items()} for row in rows]
 
 
-def render_report(table, sample, vcf_name, panel_name, qc=None):
+def render_report(table, sample, vcf_name, panel_name, qc=None, explain_model=None):
     """Fill the HTML template with one sample's classified variants; return the page as text.
 
     table must hold only variants inside the reporting region, with evidence already joined into text.
+    explain_model: name of the language model, when the table has 'explanation' and 'explanation_ok'
+    columns (from --explain); None leaves the explanations out.
     """
     env = Environment(loader=FileSystemLoader(TEMPLATE_DIR), autoescape=select_autoescape())
     template = env.get_template("report.html")
@@ -58,5 +60,5 @@ def render_report(table, sample, vcf_name, panel_name, qc=None):
         variants=variant_rows(table),
         qc=qc,
         coverage_svg=coverage_chart_svg(qc) if qc else None,
+        explain_model=explain_model,
     )
-

@@ -10,6 +10,7 @@ import typer
 
 from herediscan import __version__
 from herediscan.classifier import classify_table, load_regions
+from herediscan.explain import MODEL, explain_table, model_available
 from herediscan.qc import sample_qc
 from herediscan.report import render_report
 from herediscan.transcripts import load_exons
@@ -131,6 +132,28 @@ def _check_tools():
         raise typer.Exit(code=1)
 
 
+def _check_model(model):
+    """Stop with a clear message if --explain was asked for but Ollama or the model is not available."""
+    if not model_available(model):
+        typer.echo(f"Error: --explain needs Ollama running with the model {model}. Start Ollama "
+                   f"(sudo systemctl start ollama), download the model if needed (ollama pull {model}), "
+                   "or run again without --explain.", err=True)
+        raise typer.Exit(code=1)
+
+
+def _add_explanations(reported, vcf, out, model):
+    """Ask the local language model to explain each variant and save the log; return the table with the
+    explanations added as two columns (used for the HTML report only, not for the .classified.tsv)."""
+    log_file = out / (_sample_name(vcf) + ".explain.jsonl")
+    typer.echo(f"Writing explanations with {model} for {len(reported)} variants (about 15 seconds each)...")
+    explanations = explain_table(reported, log_file, model=model)
+    flagged = sum(not e["passed"] for e in explanations)
+    typer.echo(f"Explanations: {len(explanations) - flagged} passed the automatic checks, {flagged} flagged")
+    typer.echo(f"Saved: {log_file}")
+    return reported.assign(explanation=[e["text"] for e in explanations],
+                           explanation_ok=[e["passed"] for e in explanations])
+
+
 # ---- Commands ----
 
 @app.command()
@@ -159,15 +182,24 @@ def report(
     results: Path = typer.Option(None, "--results", exists=True, file_okay=False,
                                  help="HerediScan results folder of this sample (adds read quality and "
                                       "coverage, and flags exons with any base below 20x)."),
+    explain: bool = typer.Option(False, "--explain",
+                                 help="Add a plain-language explanation of each classification, written by a local "
+                                      "language model (Ollama). The model only rewords HerediScan's evidence and "
+                                      "never changes a label. About 15 seconds per variant."),
+    model: str = typer.Option(MODEL, "--model", help="Ollama model used by --explain."),
 ):
     """Classify a VEP-annotated VCF and write an HTML report (plus the .classified.tsv table)."""
+    if explain:
+        _check_model(model)        # checked first, so a missing model is reported before any work is done
     result, reported = _classify_vcf(vcf, panel)
     _print_summary(result, reported)
     qc = _load_qc(results, vcf) if results is not None else None
     tsv_file = _save_table(reported, vcf, out)
+    if explain:
+        reported = _add_explanations(reported, vcf, out, model)
 
     html = render_report(reported, sample=_sample_name(vcf), vcf_name=vcf.name,
-                         panel_name=_panel_description(panel), qc=qc)
+                         panel_name=_panel_description(panel), qc=qc, explain_model=model if explain else None)
     html_file = out / (_sample_name(vcf) + ".report.html")
     html_file.write_text(html, encoding="utf-8")
 
@@ -183,9 +215,14 @@ def run(
                              help="Folder for all results (created if needed)."),
     work_dir: Path = typer.Option(DEFAULT_WORK, "--work-dir", file_okay=False,
                                   help="Nextflow work folder for intermediate files (reused by -resume)."),
+    explain: bool = typer.Option(False, "--explain",
+                                 help="Add plain-language explanations to each report (local language model, "
+                                      "see 'herediscan report --help')."),
 ):
     """Run the whole pipeline (QC, alignment, calling, annotation), then classify and report every sample."""
     _check_tools()
+    if explain:
+        _check_model(MODEL)        # checked before the pipeline starts, not after hours of work
 
     # Nextflow is started from the code folder (so -resume finds its history), so relative paths
     # given by the user are first turned into full paths from the folder the user is in
@@ -209,5 +246,5 @@ def run(
         raise typer.Exit(code=1)
     for vcf in vcfs:
         typer.echo(f"\n== {_sample_name(vcf)}")
-        report(vcf=vcf, out=out / "classification", panel=DEFAULT_PANEL, results=out)
+        report(vcf=vcf, out=out / "classification", panel=DEFAULT_PANEL, results=out, explain=explain, model=MODEL)
     typer.echo(f"\nDone: {len(vcfs)} sample(s). Reports in {out / 'classification'}")
