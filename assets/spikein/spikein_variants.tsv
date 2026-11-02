@@ -1,0 +1,14 @@
+n	gene	hgvsc	clinvar_id	chrom	pos	ref	alt	type	expected
+1	BRCA1	c.68_69del	17662	chr17	43124027	ACT	A	frameshift_deletion	Likely_pathogenic
+2	BRCA1	c.5266dup	17677	chr17	43057062	T	TG	frameshift_insertion	Likely_pathogenic
+3	BRCA1	c.1687C>T	37426	chr17	43093844	G	A	nonsense	Likely_pathogenic
+4	BRCA1	c.181T>G	17661	chr17	43106487	A	C	missense	VUS
+5	BRCA2	c.5946del	9325	chr13	32340300	GT	G	frameshift_deletion	Likely_pathogenic
+6	BRCA2	c.7480C>T	38099	chr13	32356472	C	T	nonsense	Likely_pathogenic
+7	BRCA2	c.8488-1G>A	38164	chr13	32370955	G	A	splice_acceptor	Likely_pathogenic
+8	BRCA2	c.8167G>C	52515	chr13	32363369	G	C	missense	VUS
+9	ATM	-	634428	chr11	108235805	G	A	nonsense	Likely_pathogenic
+10	ATM	-	141742	chr11	108244912	CT	C	frameshift_deletion	Likely_pathogenic
+11	PALB2	-	484222	chr16	23635864	G	A	nonsense	Likely_pathogenic
+12	TP53	-	93323	chr17	7673728	C	A	nonsense	Likely_pathogenic
+13	CHEK2	-	1069809	chr22	28699927	C	A	nonsense	Likely_pathogenic
