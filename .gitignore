@@ -20,3 +20,4 @@ __pycache__/
 # small test files are allowed in git
 !tests/data/*.vcf.gz
 !tests/data/
+.vscode/
