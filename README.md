@@ -1,43 +1,186 @@
 # HerediScan
 
-A command-line tool that detects and classifies germline variants in hereditary breast and ovarian cancer genes (BRCA1, BRCA2, PALB2, TP53, ATM, CHEK2) and writes an evidence-based HTML report.
+A command-line tool that finds germline variants in six hereditary breast and ovarian cancer genes
+(**BRCA1, BRCA2, PALB2, TP53, ATM, CHEK2**) from sequencing reads, classifies them with the ACMG/AMP rules,
+and writes an HTML report with read quality, coverage and the evidence behind every classification.
 
-**Status:** in development (MSc Bioinformatics dissertation, Teesside University, 2026).
-**Research and education use only. Not a clinical diagnostic tool.**
+> **Research and education use only. HerediScan is not a clinical diagnostic tool**, and its results must not be
+> used to make medical decisions.
 
-## Planned commands
+MSc Bioinformatics project, Teesside University (2026). Licence: MIT.
 
-```bash
-herediscan run      --fastq R1.fastq.gz R2.fastq.gz --out results/
-herediscan classify --vcf sample.vcf.gz --out results/
-herediscan report   --input results/ --out report.html
-# options: --panel my_genes.bed   --explain
+---
+
+## What it does
+
+```
+paired FASTQ reads
+   │  FastQC + fastp          read quality, adapter and quality trimming
+   │  BWA-MEM                 alignment to GRCh38
+   │  GATK MarkDuplicates     duplicate reads flagged
+   │  mosdepth                coverage per gene and per exon
+   │  DeepVariant (default)   SNVs and small indels; GATK HaplotypeCaller also run for comparison
+   │  bcftools                PASS calls only, normalised
+   │  Ensembl VEP 116         consequence, MANE transcript, gnomAD v4.1 frequency, REVEL score
+   ▼
+herediscan (Python)        ACMG/AMP classification with the points system → .classified.tsv + HTML report
 ```
 
-## Project layout
+**Classification.** Evidence codes PVS1 (ClinGen decision tree), PM2_Supporting, PP3 / BP4 (REVEL thresholds
+of Pejaver et al. 2022), BA1, BS1 and BP7 are combined with the Bayesian points system (Tavtigian et al. 2020):
+10 or more = Pathogenic, 6 to 9 = Likely pathogenic, 0 to 5 = VUS, -1 to -6 = Likely benign, -7 or less = Benign.
 
-All project files live in one folder, `C:\HerediScan` (seen from Ubuntu as `/mnt/c/HerediScan`). This repository is its `code` folder.
+**Report.** Run details, read quality, depth per gene and per exon (with a chart), a warning for any exon with
+bases below 20x, a summary by gene, and every variant with its evidence, points and classification.
+Optionally (`--explain`), a local language model adds a plain-language explanation under each variant
+(clearly marked as AI-generated; it never changes a classification).
+
+---
+
+## Requirements
+
+| | |
+|---|---|
+| System | Linux, or Windows with WSL2 (tested on Ubuntu 24.04 under WSL2) |
+| Memory / CPU | 11 GB RAM and 6 cores were enough for the six-gene panel |
+| Software | [conda](https://github.com/conda-forge/miniforge) (Miniforge), Docker, git |
+| Disk | several tens of GB for the reference data (the VEP cache alone is 25-30 GB) |
+
+All pipeline tools run in Docker containers with fixed versions, so they do not need to be installed.
+
+---
+
+## Installation
+
+HerediScan must be installed **from a clone of this repository**, because the pipeline files (`main.nf`,
+`modules/`) and the panel files (`assets/`) live next to the Python package.
+
+```bash
+git clone https://github.com/pranshu-jivnani/herediscan.git
+cd herediscan
+conda env create -f environment.yml
+conda activate herediscan
+pip install -e .
+herediscan --version
+pytest -q                      # all tests should pass
+```
+
+---
+
+## Quick start (no large downloads)
+
+The repository includes a small annotated test file (GIAB HG002, the six genes). This classifies it and
+writes a report in a few seconds:
+
+```bash
+herediscan report --vcf tests/data/HG002_panel.dv.vep.vcf.gz --out demo_report
+```
+
+Expected: 536 variants read, 15 inside the reporting region (10 Benign, 4 Likely benign, 1 VUS:
+ATM p.Ser99Gly). Open `demo_report/HG002_panel.dv.vep.report.html` in a browser.
+
+---
+
+## Full run from reads
+
+1. **Download the reference data** (runs for several hours and can be restarted; it skips finished steps):
+   ```bash
+   bash scripts/02_download_data.sh
+   ```
+   This fetches the GRCh38 reference and BWA index, the Ensembl VEP 116 cache, REVEL v1.3 scores,
+   the GIAB HG002 v4.2.1 truth set and the HG002 test reads.
+
+2. **Check the data paths** in `nextflow.config` (the `params` block). They point to `/mnt/c/HerediScan/data/...`;
+   change them if your data is somewhere else.
+
+3. **Run the pipeline, classification and report** for every read pair in one command
+   (Docker must be running; put the reads pattern in quotes):
+   ```bash
+   herediscan run --reads '/path/to/reads/*_R{1,2}.fastq.gz' --out results/my_run
+   ```
+   Re-running the same command resumes from the last finished step.
+
+### Output folders
 
 | Folder | Contents |
 |---|---|
-| `code/` | This git repository: scripts, pipeline, Python tool, tests |
-| `data/` | Downloaded inputs (reference, HG002, truth set, ClinVar, REVEL, VEP cache); not in git |
-| `results/` | Pipeline outputs, one subfolder per run; not in git |
-| `figures/` | Final graphs and tables for the poster and dissertation |
-| `logs/` | Tool versions, data inventory, run logs |
-| `writing/` | Poster and dissertation drafts |
+| `qc/` | FastQC, fastp and MultiQC reports, alignment statistics |
+| `alignment/` | duplicate-marked BAM files |
+| `coverage/` | mosdepth depth per gene and per exon, bases at 20x |
+| `variants/` | DeepVariant and HaplotypeCaller calls (PASS, normalised) |
+| `annotation/` | VEP-annotated VCFs |
+| `benchmark/` | hap.py comparison with the GIAB truth set |
+| `classification/` | `<sample>.classified.tsv` and `<sample>.report.html` |
+| `pipeline_info/` | Nextflow trace (time and memory of every step) and run report |
 
-Inside `code/`:
+---
 
-| Folder | Contents |
+## Commands
+
+```bash
+herediscan run      --reads '<R1/R2 pattern>' --out <folder> [--work-dir <folder>] [--explain]
+herediscan report   --vcf <sample.dv.vep.vcf.gz> --out <folder> [--results <run folder>] [--panel <bed>] [--explain] [--model <name>]
+herediscan classify --vcf <sample.dv.vep.vcf.gz> --out <folder> [--panel <bed>]
+herediscan --help   # or: herediscan <command> --help
+```
+
+| Option | Meaning |
 |---|---|
-| `herediscan/` | Python package: CLI, classifier, report generator |
-| `workflows/`, `modules/` | Nextflow workflow and processes |
-| `assets/panels/` | Gene panel BED files (GRCh38) |
-| `scripts/` | Setup and data-download scripts |
-| `tests/` | pytest tests |
-| `docs/` | Validation document and user guide |
+| `--results` | the run folder of this sample: adds read quality and coverage to the report and flags exons with bases below 20x |
+| `--panel` | BED file of the reporting region (default: the 147 MANE coding exons of the six genes, ±20 bp) |
+| `--explain` | adds AI-written plain-language explanations (see below); off by default |
 
-## Default panel coordinates
+### Optional: `--explain`
 
-`assets/panels/hbo6_gene_spans_grch38.bed`: whole-gene spans from Ensembl (GRCh38, 0-based BED), used to slice HG002 reads. The exon-level analysis panel will be added in a later step.
+Needs [Ollama](https://ollama.com) running on the same computer, with the model downloaded once:
+
+```bash
+ollama pull llama3.1:8b
+herediscan report --vcf <sample.dv.vep.vcf.gz> --out <folder> --explain
+```
+
+The model only rewords the evidence HerediScan found; every prompt and answer is saved in
+`<sample>.explain.jsonl`. It adds about 13 seconds per variant on a laptop CPU. In an evaluation on 51
+unseen ClinVar variants, every explanation stated the correct classification, 1 of 51 was judged misleading
+and about half had minor wording issues, so the feature is **off by default** and its text should be read
+as a convenience, not as part of the result.
+
+---
+
+## Validation
+
+| Test | Result |
+|---|---|
+| Variant calling, GIAB HG002 (v4.2.1 truth set, six genes) | DeepVariant: all 436 truth variants found, 100% recall and precision |
+| Classification, 6,609 ClinVar expert-panel BRCA1/BRCA2 variants | 95.2% of Pathogenic/Likely pathogenic variants classified P/LP; none classified Benign/Likely benign |
+| Sequencing depth (downsampling 30x to ~290x, 3 seeds) | every reporting base at 20x or more from about 100x mean depth |
+| Spike-in: 13 ClinVar pathogenic variants inserted into HG002 reads | all 13 detected and classified as expected (11 LP, 2 missense VUS) |
+| `--explain` on 51 unseen ClinVar variants | correct classification stated 51/51; misleading 1/51 |
+
+Details of each test are in the dissertation.
+
+---
+
+## Limitations
+
+- Research and education use only; classifications have not been reviewed by a clinical scientist.
+- Six genes, SNVs and small indels only: copy-number variants and large rearrangements are **not** detected.
+- Only population, computational and loss-of-function evidence is used. Functional, segregation and case
+  data, and the gene-specific ClinGen expert-panel rules, are not available to the tool, so few variants can
+  reach "Pathogenic" and some expert-classified variants are reported more cautiously.
+- The pipeline compares every sample with the GIAB HG002 truth set (hap.py); for other samples that step is
+  not meaningful and the truth set must still be present.
+- Data paths are set in `nextflow.config`.
+
+---
+
+## Tool versions
+
+FastQC 0.12.1 · fastp 1.3.6 · BWA 0.7.19 · SAMtools 1.22.1 / 1.24 · GATK 4.6.1.0 · DeepVariant 1.10.0 ·
+bcftools 1.24 · hap.py 0.3.12 · Ensembl VEP 116.2 (gnomAD v4.1) · REVEL v1.3 · MultiQC 1.35 · mosdepth ·
+Nextflow 26.04 · Python 3.11
+
+## Citation
+
+Jivnani P. (2026) *HerediScan: a validated command-line tool to detect and classify germline variants in
+hereditary breast and ovarian cancer genes.* MSc dissertation, Teesside University.
