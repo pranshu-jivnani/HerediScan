@@ -23,9 +23,6 @@ workflow {
     panel_bed = file(params.panel_bed, checkIfExists: true)
     exon_bed  = file(params.exon_bed,  checkIfExists: true)                // NEW
 
-    truth_vcf = file(params.truth_vcf, checkIfExists: true)                // NEW
-    truth_tbi = file(params.truth_vcf + '.tbi', checkIfExists: true)       // NEW: the truth set's index
-    truth_bed = file(params.truth_bed, checkIfExists: true)                // NEW
     vep_cache = file(params.vep_cache, checkIfExists: true)                // NEW
     revel     = file(params.revel,     checkIfExists: true)                // NEW
     revel_tbi = file(params.revel + '.tbi', checkIfExists: true)           // NEW: REVEL's index
@@ -61,8 +58,19 @@ workflow {
             .map { sample, vcf, tbi -> tuple(sample, 'dv', vcf, tbi) } )   // NEW: label DeepVariant calls 'dv'
     BCFTOOLS_NORM(calls_ch, ref_dir)                                        // NEW: runs once per caller
 
-    // 9. accuracy of each caller against the GIAB truth set (runs once per caller)
-    HAPPY(BCFTOOLS_NORM.out.vcf, truth_vcf, truth_tbi, truth_bed, ref_dir)  // NEW
+    // 9. OPTIONAL: accuracy of each caller against a truth set (e.g. GIAB HG002 for validation).
+    //    Runs only when --truth_vcf and --truth_bed are given; for other samples there is no truth to compare with.
+    if (params.truth_vcf) {
+        if (!params.truth_bed) {
+            error("--truth_vcf was given without --truth_bed: give both, or neither")
+        }
+        truth_vcf = file(params.truth_vcf, checkIfExists: true)
+        truth_tbi = file(params.truth_vcf + '.tbi', checkIfExists: true)   // the truth set's index
+        truth_bed = file(params.truth_bed, checkIfExists: true)
+        HAPPY(BCFTOOLS_NORM.out.vcf, truth_vcf, truth_tbi, truth_bed, ref_dir)   // runs once per caller
+    } else {
+        log.info("No truth set given: benchmarking with hap.py is skipped")
+    }
 
     // 10. annotate each caller's clean calls (gene, effect, HGVS, gnomAD, REVEL)
     VEP(BCFTOOLS_NORM.out.vcf, ref_dir, vep_cache, revel, revel_tbi)        // NEW

@@ -88,7 +88,7 @@ ATM p.Ser99Gly). Open `demo_report/HG002_panel.dv.vep.report.html` in a browser.
    bash scripts/02_download_data.sh
    ```
    This fetches the GRCh38 reference and BWA index, the Ensembl VEP 116 cache, REVEL v1.3 scores,
-   the GIAB HG002 v4.2.1 truth set and the HG002 test reads.
+   and, for validation only, the GIAB HG002 v4.2.1 truth set and the HG002 test reads.
 
 2. **Check the data paths** in `nextflow.config` (the `params` block). They point to `/mnt/c/HerediScan/data/...`;
    change them if your data is somewhere else.
@@ -100,6 +100,14 @@ ATM p.Ser99Gly). Open `demo_report/HG002_panel.dv.vep.report.html` in a browser.
    ```
    Re-running the same command resumes from the last finished step.
 
+4. **Optional: benchmark the calls against a truth set** (only for reference samples such as GIAB HG002,
+   where the correct answers are known). Add both files; without them the hap.py step is skipped:
+   ```bash
+   herediscan run --reads '/path/to/HG002_R{1,2}.fastq.gz' --out results/hg002 \
+       --truth-vcf /path/to/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz \
+       --truth-bed /path/to/panel_confident_regions.bed
+   ```
+
 ### Output folders
 
 | Folder | Contents |
@@ -109,7 +117,7 @@ ATM p.Ser99Gly). Open `demo_report/HG002_panel.dv.vep.report.html` in a browser.
 | `coverage/` | mosdepth depth per gene and per exon, bases at 20x |
 | `variants/` | DeepVariant and HaplotypeCaller calls (PASS, normalised) |
 | `annotation/` | VEP-annotated VCFs |
-| `benchmark/` | hap.py comparison with the GIAB truth set |
+| `benchmark/` | hap.py comparison with the truth set (only when `--truth-vcf` and `--truth-bed` are given) |
 | `classification/` | `<sample>.classified.tsv` and `<sample>.report.html` |
 | `pipeline_info/` | Nextflow trace (time and memory of every step) and run report |
 
@@ -118,7 +126,7 @@ ATM p.Ser99Gly). Open `demo_report/HG002_panel.dv.vep.report.html` in a browser.
 ## Commands
 
 ```bash
-herediscan run      --reads '<R1/R2 pattern>' --out <folder> [--work-dir <folder>] [--explain]
+herediscan run      --reads '<R1/R2 pattern>' --out <folder> [--work-dir <folder>] [--explain] [--truth-vcf <vcf.gz> --truth-bed <bed>]
 herediscan report   --vcf <sample.dv.vep.vcf.gz> --out <folder> [--results <run folder>] [--panel <bed>] [--explain] [--model <name>]
 herediscan classify --vcf <sample.dv.vep.vcf.gz> --out <folder> [--panel <bed>]
 herediscan --help   # or: herediscan <command> --help
@@ -168,8 +176,6 @@ Details of each test are in the dissertation.
 - Only population, computational and loss-of-function evidence is used. Functional, segregation and case
   data, and the gene-specific ClinGen expert-panel rules, are not available to the tool, so few variants can
   reach "Pathogenic" and some expert-classified variants are reported more cautiously.
-- The pipeline compares every sample with the GIAB HG002 truth set (hap.py); for other samples that step is
-  not meaningful and the truth set must still be present.
 - Data paths are set in `nextflow.config`.
 
 ---

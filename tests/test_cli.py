@@ -69,3 +69,43 @@ def test_report_with_explain_adds_explanations_and_saves_the_log(tmp_path, monke
     table = pd.read_csv(tmp_path / "HG002_panel.dv.vep.classified.tsv", sep="\t")
     assert "explanation" not in table.columns                               # the table holds the rules' result only
     
+
+
+class Stopped:
+    """What subprocess.run returns in the run tests: a failed pipeline, so run() stops right after Nextflow."""
+    returncode = 1
+
+
+def fake_pipeline(monkeypatch):
+    """Replace the tool check and Nextflow itself; return the list that receives the Nextflow command."""
+    commands = []
+    monkeypatch.setattr(cli, "_check_tools", lambda: None)
+    monkeypatch.setattr(cli.subprocess, "run", lambda command, **options: commands.append(command) or Stopped())
+    return commands
+
+
+def test_run_without_truth_set_skips_benchmarking(tmp_path, monkeypatch):
+    commands = fake_pipeline(monkeypatch)
+    runner.invoke(app, ["run", "--reads", "x_R{1,2}.fastq.gz", "--out", str(tmp_path)])
+    assert len(commands) == 1 and "--truth_vcf" not in commands[0]
+
+
+def test_run_with_truth_set_passes_it_to_nextflow(tmp_path, monkeypatch):
+    commands = fake_pipeline(monkeypatch)
+    truth_vcf, truth_bed = tmp_path / "truth.vcf.gz", tmp_path / "regions.bed"
+    truth_vcf.touch()
+    truth_bed.touch()
+    runner.invoke(app, ["run", "--reads", "x_R{1,2}.fastq.gz", "--out", str(tmp_path),
+                        "--truth-vcf", str(truth_vcf), "--truth-bed", str(truth_bed)])
+    command = commands[0]
+    assert command[command.index("--truth_vcf") + 1] == str(truth_vcf.resolve())
+    assert command[command.index("--truth_bed") + 1] == str(truth_bed.resolve())
+
+
+def test_run_with_only_one_truth_file_is_a_usage_error(tmp_path, monkeypatch):
+    commands = fake_pipeline(monkeypatch)
+    truth_vcf = tmp_path / "truth.vcf.gz"
+    truth_vcf.touch()
+    result = runner.invoke(app, ["run", "--reads", "x_R{1,2}.fastq.gz", "--out", str(tmp_path),
+                                 "--truth-vcf", str(truth_vcf)])
+    assert result.exit_code == 2 and commands == []

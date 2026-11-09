@@ -218,8 +218,16 @@ def run(
     explain: bool = typer.Option(False, "--explain",
                                  help="Add plain-language explanations to each report (local language model, "
                                       "see 'herediscan report --help')."),
+    truth_vcf: Path = typer.Option(None, "--truth-vcf", exists=True, dir_okay=False,
+                                   help="Optional truth set (.vcf.gz with .tbi index) to benchmark the calls with "
+                                        "hap.py, e.g. GIAB HG002. Give together with --truth-bed."),
+    truth_bed: Path = typer.Option(None, "--truth-bed", exists=True, dir_okay=False,
+                                   help="Confident regions of the truth set (BED). Give together with --truth-vcf."),
 ):
     """Run the whole pipeline (QC, alignment, calling, annotation), then classify and report every sample."""
+    if (truth_vcf is None) != (truth_bed is None):
+        typer.echo("Error: give both --truth-vcf and --truth-bed, or neither.", err=True)
+        raise typer.Exit(code=2)
     _check_tools()
     if explain:
         _check_model(MODEL)        # checked before the pipeline starts, not after hours of work
@@ -231,6 +239,8 @@ def run(
     out = out.resolve()
     command = ["nextflow", "run", str(PIPELINE_DIR / "main.nf"), "-w", str(work_dir.resolve()), "-resume",
                "--reads", reads, "--outdir", str(out)]
+    if truth_vcf is not None:                                   # optional benchmarking with hap.py
+        command += ["--truth_vcf", str(truth_vcf.resolve()), "--truth_bed", str(truth_bed.resolve())]
     typer.echo("Running: " + " ".join(command) + "\n")
     finished = subprocess.run(command, cwd=PIPELINE_DIR)
     if finished.returncode != 0:
