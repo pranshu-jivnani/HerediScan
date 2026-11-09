@@ -45,6 +45,7 @@ Optionally (`--explain`), a local language model adds a plain-language explanati
 | Memory / CPU | 11 GB RAM and 6 cores were enough for the six-gene panel |
 | Software | [conda](https://github.com/conda-forge/miniforge) (Miniforge), Docker, git |
 | Disk | several tens of GB for the reference data (the VEP cache alone is 25-30 GB) |
+| Time | about 4-8 minutes of processing per sample for the six-gene panel (10x-290x); benchmarking with hap.py adds about 4-9 minutes per caller |
 
 All pipeline tools run in Docker containers with fixed versions, so they do not need to be installed.
 
@@ -161,7 +162,7 @@ as a convenience, not as part of the result.
 |---|---|
 | Variant calling, GIAB HG002 (v4.2.1 truth set, six genes) | DeepVariant: all 436 truth variants found, 100% recall and precision |
 | Classification, 6,609 ClinVar expert-panel BRCA1/BRCA2 variants | 95.2% of Pathogenic/Likely pathogenic variants classified P/LP; none classified Benign/Likely benign |
-| Sequencing depth (downsampling 30x to ~290x, 3 seeds) | every reporting base at 20x or more from about 100x mean depth |
+| Sequencing depth (HG002 downsampled to 10x, 20x, 30x, 50x and 100x, 3 seeds each, and the full ~290x) | every reporting base at 20x or more from about 100x mean depth |
 | Spike-in: 13 ClinVar pathogenic variants inserted into HG002 reads | all 13 detected and classified as expected (11 LP, 2 missense VUS) |
 | `--explain` on 51 unseen ClinVar variants | correct classification stated 51/51; misleading 1/51 |
 
