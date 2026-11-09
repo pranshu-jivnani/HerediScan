@@ -181,6 +181,19 @@ Details of each test are in the dissertation.
 
 ---
 
+## Licences and data terms
+
+- **HerediScan's code** is released under the MIT licence (see `LICENSE`).
+- **Reference data are not included** (they are downloaded by `scripts/02_download_data.sh`), and each source
+  has its own terms:
+  - **REVEL** scores (Ioannidis et al. 2016) are free for **non-commercial use**; for other uses, contact the
+    REVEL authors. HerediScan uses REVEL for PP3/BP4, so it should only be used non-commercially unless that
+    permission is obtained.
+  - **gnomAD** v4.1 frequencies (in the VEP cache) are released without restriction on use.
+  - **Ensembl VEP** is open-source software (Apache 2.0); **ClinVar**, **GIAB** and **MANE** are public resources.
+- `tests/data/HG002_panel.dv.vep.vcf.gz` is VEP output for GIAB HG002. It contains gnomAD frequencies for its
+  variants and REVEL scores for 7 of them, and is included only to test the tool.
+
 ## Tool versions
 
 FastQC 0.12.1 · fastp 1.3.6 · BWA 0.7.19 · SAMtools 1.22.1 / 1.24 · GATK 4.6.1.0 · DeepVariant 1.10.0 ·
