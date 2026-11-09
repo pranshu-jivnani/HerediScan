@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "herediscan"
-version = "0.1.0"
+version = "1.0.0"
 description = "Detect and classify germline variants in hereditary breast and ovarian cancer genes (research use only)"
 readme = "README.md"
 license = {text = "MIT"}
