@@ -3,4 +3,4 @@
 Research and education use only. Not a clinical diagnostic tool.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"

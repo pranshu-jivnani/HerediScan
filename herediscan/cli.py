@@ -24,7 +24,7 @@ DEFAULT_PANEL = PIPELINE_DIR / "assets" / "panels" / "hbo6_mane_cds20_grch38.bed
 DEFAULT_WORK = Path.home() / "herediscan_work"
 
 REPORT_COLUMNS = ["chrom", "pos", "ref", "alt", "genotype", "gene", "transcript", "hgvsc", "hgvsp",
-                  "consequence", "max_af", "revel", "evidence", "points", "label"]
+                  "consequence", "gnomad_af", "max_af", "max_af_pop", "revel", "evidence", "points", "label"]
 
 app = typer.Typer(
     help="HerediScan: detect and classify germline variants in BRCA1, BRCA2, PALB2, TP53, ATM and CHEK2. "
