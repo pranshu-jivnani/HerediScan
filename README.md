@@ -26,7 +26,7 @@ paired FASTQ reads
 herediscan (Python)        ACMG/AMP classification with the points system → .classified.tsv + HTML report
 ```
 
-**Classification.** Evidence codes PVS1 (ClinGen decision tree), PM2_Supporting, PP3 / BP4 (REVEL thresholds
+**Classification.** Evidence codes PVS1 (simple rule: full strength, moderate in the last exon; the ClinGen decision tree was tested but not kept), PM2_Supporting, PP3 / BP4 (REVEL thresholds
 of Pejaver et al. 2022), BA1, BS1 and BP7 are combined with the Bayesian points system (Tavtigian et al. 2020):
 10 or more = Pathogenic, 6 to 9 = Likely pathogenic, 0 to 5 = VUS, -1 to -6 = Likely benign, -7 or less = Benign.
 
